@@ -3358,6 +3358,10 @@ qboolean ItemParse_cvarTest( itemDef_t *item)
 ItemParse_cvar 
 ===============
 */
+#ifdef __amigaos__
+static void Item_AddAmigaVideoModes( itemDef_t *item, multiDef_t *multiPtr );
+#endif
+
 qboolean ItemParse_cvar( itemDef_t *item) 
 {
 	editFieldDef_t *editPtr;
@@ -3383,6 +3387,12 @@ qboolean ItemParse_cvar( itemDef_t *item)
 				editPtr->maxVal = -1;
 				editPtr->defVal = -1;
 				break;
+#ifdef __amigaos__
+			case ITEM_TYPE_MULTI:
+				// the menus name the cvar after the list
+				Item_AddAmigaVideoModes( item, (multiDef_t*)item->typeData );
+				break;
+#endif
 		}
 	}
 	return qtrue;
@@ -3544,12 +3554,18 @@ qboolean ItemParse_cvarStrList( itemDef_t *item)
 /*
 AmigaOS port: the renderer has r_mode 12 (1280x720) and 13 (1920x1080), see
 renderer/tr_init.cpp, but the menus' Video Mode lists stop at mode 10. Add the two
-modes to the list as it is read, so the game's data stays untouched. The menus
-show the setting through ui_r_mode (ui_main.cpp copies it to r_mode).
+modes to the list as the menu is read, so the game's data stays untouched. The menus
+show the setting through ui_r_mode (ui_main.cpp copies it to r_mode), and name the
+cvar after the list, so this runs from both ItemParse_cvarFloatList and ItemParse_cvar.
 */
 static void Item_AddAmigaVideoModes( itemDef_t *item, multiDef_t *multiPtr )
 {
 	int i;
+
+	if ( !multiPtr || multiPtr->strDef || multiPtr->count == 0 )
+	{
+		return;
+	}
 
 	if ( !item->cvar || ( Q_stricmp( item->cvar, "ui_r_mode" ) && Q_stricmp( item->cvar, "r_mode" ) ) )
 	{
