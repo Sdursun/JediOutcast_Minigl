@@ -19,18 +19,21 @@ Unpack it and copy `assets0.pk3`, `assets1.pk3`, `assets2.pk3` and
 copy of Jedi Outcast (GOG or Steam).
 
 Requirements: PiStorm with Pi 4 / CM4 and Emu68, AmigaOS 3.2, RTG (Picasso96),
-AHI, `minigl.library` 29.1 (PiStorm3D) and plenty of Fast RAM.
+AHI, `minigl.library` 30.0 (PiStorm3D; 29.1 also works) and plenty of Fast RAM.
 
 ## Building
 
 The build uses bebbo's m68k-amigaos-gcc in Docker
-(`amigadev/m68k-amigaos-gcc:with-make`) and the PiStorm3D / minigl.library 29.1
-SDK, unpacked so that `PiStorm3D/SDK` sits next to `code/`:
+(`sacredbanana/amiga-compiler:m68k-amigaos`, gcc 6.5.0b, built with
+`-m68040 -m68881`) and the PiStorm3D / minigl.library 30.0 SDK, unpacked so
+that `PiStorm3D/SDK` sits next to `code/`:
 
     cd code/amigaos
     ./build.sh -j8
 
-The executable is `code/amigaos/objects/jk2sp`.
+The executable is `code/amigaos/objects/jk2sp`. `./build.sh tests` builds
+the toolchain and driver checks in `code/amigaos/tests` (math library, C++
+runtime, clock, GL_ADD).
 
 ## Changes to the original source
 

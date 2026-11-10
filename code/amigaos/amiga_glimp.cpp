@@ -80,6 +80,144 @@ static void GLimp_HidePointer(void)
 	mousevisible = 0;
 }
 
+/*
+ * What the driver does with two textures, measured rather than assumed.
+ *
+ * PiStorm3D 29.3 and 30.0 accept GL_ADD on the second texture unit but
+ * multiply instead, and ignore the vertex colour whenever two textures are on
+ * (the RTCW port's tests/gladdtest.c, A1200). QuarkTex in WinUAE gets both
+ * right, and a later PiStorm3D may too. So draw three small quads into the back
+ * buffer, read them back, and use what works:
+ *
+ *   texA + texB with GL_ADD      should be the sum of the two
+ *   white * texB, colour 1/2     should be half of texB
+ *   white * texB, colour 1       the reference for the one above
+ *
+ * The colours are far enough apart for a 16 bit display. Runs before the
+ * renderer sets its own state (GL_SetDefaultState), and clears what it drew.
+ */
+#define PROBE_TEX 8
+#define PROBE_QUAD 16
+
+/* amiga_glimp.h: 0 when the vertex colour is lost with two textures. */
+int amiga_mtexVertexColor = 1;
+
+static GLuint GLimp_ProbeTexture(GLuint id, int r, int g, int b)
+{
+	static GLubyte data[PROBE_TEX * PROBE_TEX * 4];
+	int i;
+
+	for (i = 0; i < PROBE_TEX * PROBE_TEX; i++)
+	{
+		data[i * 4 + 0] = (GLubyte)r;
+		data[i * 4 + 1] = (GLubyte)g;
+		data[i * 4 + 2] = (GLubyte)b;
+		data[i * 4 + 3] = 255;
+	}
+
+	glBindTexture(GL_TEXTURE_2D, id);
+	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+	glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, PROBE_TEX, PROBE_TEX, 0, GL_RGBA, GL_UNSIGNED_BYTE, data);
+	return id;
+}
+
+static void GLimp_ProbeQuad(int x, GLuint tex0, GLuint tex1, GLint env, float colour)
+{
+	static const float s[4] = { 0, 1, 1, 0 };
+	static const float t[4] = { 0, 0, 1, 1 };
+	const float px[4] = { (float)x, (float)(x + PROBE_QUAD), (float)(x + PROBE_QUAD), (float)x };
+	const float py[4] = { 0, 0, (float)PROBE_QUAD, (float)PROBE_QUAD };
+	int i;
+
+	glActiveTextureARB(GL_TEXTURE0_ARB);
+	glEnable(GL_TEXTURE_2D);
+	glBindTexture(GL_TEXTURE_2D, tex0);
+	glTexEnvi(GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, GL_MODULATE);
+
+	glActiveTextureARB(GL_TEXTURE1_ARB);
+	glEnable(GL_TEXTURE_2D);
+	glBindTexture(GL_TEXTURE_2D, tex1);
+	glTexEnvi(GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, env);
+
+	glColor4f(colour, colour, colour, 1.0f);
+	glBegin(GL_QUADS);
+	for (i = 0; i < 4; i++)
+	{
+		glMultiTexCoord2fARB(GL_TEXTURE0_ARB, s[i], t[i]);
+		glMultiTexCoord2fARB(GL_TEXTURE1_ARB, s[i], t[i]);
+		glVertex2f(px[i], py[i]);
+	}
+	glEnd();
+
+	glDisable(GL_TEXTURE_2D);
+	glTexEnvi(GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, GL_MODULATE);
+	glActiveTextureARB(GL_TEXTURE0_ARB);
+	glDisable(GL_TEXTURE_2D);
+}
+
+/* Centre pixel of the quad at x; GL counts rows from the bottom. */
+static void GLimp_ProbeRead(int x, GLubyte *rgba)
+{
+	glReadPixels(x + PROBE_QUAD / 2, glConfig.vidHeight - 1 - PROBE_QUAD / 2, 1, 1,
+		GL_RGBA, GL_UNSIGNED_BYTE, rgba);
+}
+
+static int GLimp_Near(int value, int expected)
+{
+	return value > expected - 20 && value < expected + 20;
+}
+
+/* Returns whether GL_ADD works; sets amiga_mtexVertexColor. */
+static qboolean GLimp_ProbeMultitexture(void)
+{
+	/* Deleted again before the renderer binds its own numbers (1024 up). */
+	GLuint ids[3] = { 0, 0, 0 };
+	GLuint texA, texB, texW;
+	GLubyte add[4], half[4], full[4];
+	qboolean addworks;
+
+	glViewport(0, 0, glConfig.vidWidth, glConfig.vidHeight);
+	glMatrixMode(GL_PROJECTION);
+	glLoadIdentity();
+	glOrtho(0.0, (GLdouble)glConfig.vidWidth, (GLdouble)glConfig.vidHeight, 0.0, -1.0, 1.0);
+	glMatrixMode(GL_MODELVIEW);
+	glLoadIdentity();
+	glDisable(GL_DEPTH_TEST);
+	glDisable(GL_CULL_FACE);
+	glDisable(GL_BLEND);
+	glDisable(GL_ALPHA_TEST);
+	glClearColor(0, 0, 0, 1);
+	glClear(GL_COLOR_BUFFER_BIT);
+
+	glGenTextures(3, ids);
+	texA = GLimp_ProbeTexture(ids[0], 100, 100, 100);
+	texB = GLimp_ProbeTexture(ids[1], 120, 60, 30);
+	texW = GLimp_ProbeTexture(ids[2], 255, 255, 255);
+
+	GLimp_ProbeQuad(0, texA, texB, GL_ADD, 1.0f);
+	GLimp_ProbeQuad(2 * PROBE_QUAD, texW, texB, GL_MODULATE, 0.5f);
+	GLimp_ProbeQuad(4 * PROBE_QUAD, texW, texB, GL_MODULATE, 1.0f);
+	glFinish();
+
+	GLimp_ProbeRead(0, add);
+	GLimp_ProbeRead(2 * PROBE_QUAD, half);
+	GLimp_ProbeRead(4 * PROBE_QUAD, full);
+
+	glDeleteTextures(3, ids);
+	glClear(GL_COLOR_BUFFER_BIT);
+	glColor4f(1, 1, 1, 1);
+
+	addworks = (GLimp_Near(add[0], 220) && GLimp_Near(add[1], 160) && GLimp_Near(add[2], 130)) ? qtrue : qfalse;
+	amiga_mtexVertexColor = GLimp_Near(full[0], 120) && GLimp_Near(half[0], 60) && GLimp_Near(half[1], 30);
+
+	ri.Printf(PRINT_ALL, "...two-texture test: GL_ADD %d %d %d (220 160 130) %s, vertex colour %d %d %d (60 30 15) %s\n",
+		add[0], add[1], add[2], addworks ? "works" : "BROKEN",
+		half[0], half[1], half[2], amiga_mtexVertexColor ? "works" : "IGNORED");
+
+	return addworks;
+}
+
 static void GLimp_InitExtensions(void)
 {
 	GLint units;
@@ -94,9 +232,10 @@ static void GLimp_InitExtensions(void)
 	qglPointParameterfvEXT = 0;
 
 	/* minigl.library has no gamma ramp, stencil buffer, texture compression,
-	   anisotropic filtering or GL_CLAMP_TO_EDGE. GL_ADD came with 29.1. */
+	   anisotropic filtering or GL_CLAMP_TO_EDGE. GL_ADD is decided below. */
 	glConfig.deviceSupportsGamma = qfalse;
-	glConfig.textureEnvAddAvailable = r_ext_texture_env_add->integer ? qtrue : qfalse;
+	glConfig.textureEnvAddAvailable = qfalse;
+	amiga_mtexVertexColor = 1;
 	glConfig.textureCompression = TC_NONE;
 	glConfig.textureFilterAnisotropicAvailable = qfalse;
 	glConfig.clampToEdgeAvailable = qfalse;
@@ -122,6 +261,19 @@ static void GLimp_InitExtensions(void)
 		qglActiveTextureARB = stub_glActiveTextureARB;
 		qglClientActiveTextureARB = stub_glClientActiveTextureARB;
 		ri.Printf(PRINT_ALL, "...using GL_ARB_multitexture (%d units)\n", units);
+
+		/* GL_ADD (texture_env_add): not in GL_EXTENSIONS, though the SDK has
+		   it since 29.1. r_ext_texture_env_add 1 tests what the driver does
+		   (GLimp_ProbeMultitexture), 2 uses it untested, 0 not at all. The
+		   test also tells whether the vertex colour survives two textures. */
+		if (GLimp_ProbeMultitexture() && r_ext_texture_env_add->integer)
+			glConfig.textureEnvAddAvailable = qtrue;
+		if (r_ext_texture_env_add->integer == 2)
+			glConfig.textureEnvAddAvailable = qtrue;
+		ri.Printf(PRINT_ALL, "...%s GL_EXT_texture_env_add\n",
+			glConfig.textureEnvAddAvailable ? "using" : "not using");
+		if (!amiga_mtexVertexColor)
+			ri.Printf(PRINT_ALL, "...two textures only where the vertex colour is not needed\n");
 	}
 	else
 	{

@@ -3540,6 +3540,42 @@ qboolean ItemParse_cvarStrList( itemDef_t *item)
 	return qfalse;
 }
 
+#ifdef __amigaos__
+/*
+AmigaOS port: the renderer has r_mode 12 (1280x720) and 13 (1920x1080), see
+renderer/tr_init.cpp, but the menus' Video Mode lists stop at mode 10. Add the two
+modes to the list as it is read, so the game's data stays untouched. The menus
+show the setting through ui_r_mode (ui_main.cpp copies it to r_mode).
+*/
+static void Item_AddAmigaVideoModes( itemDef_t *item, multiDef_t *multiPtr )
+{
+	int i;
+
+	if ( !item->cvar || ( Q_stricmp( item->cvar, "ui_r_mode" ) && Q_stricmp( item->cvar, "r_mode" ) ) )
+	{
+		return;
+	}
+
+	for ( i = 0; i < multiPtr->count; i++ )
+	{
+		if ( multiPtr->cvarValue[i] == 12 || multiPtr->cvarValue[i] == 13 )
+		{
+			return;		// a menu that offers them already
+		}
+	}
+
+	if ( multiPtr->count + 2 >= MAX_MULTI_CVARS )
+	{
+		return;
+	}
+
+	multiPtr->cvarList[multiPtr->count] = "1280 X 720 (720p)";
+	multiPtr->cvarValue[multiPtr->count++] = 12;
+	multiPtr->cvarList[multiPtr->count] = "1920 X 1080 (1080p)";
+	multiPtr->cvarValue[multiPtr->count++] = 13;
+}
+#endif
+
 /*
 ===============
 ItemParse_cvarFloatList 
@@ -3580,6 +3616,9 @@ qboolean ItemParse_cvarFloatList( itemDef_t *item)
 		{
 			if (*token == '}') 
 			{
+#ifdef __amigaos__
+				Item_AddAmigaVideoModes( item, multiPtr );
+#endif
 				return qtrue;
 			}
 

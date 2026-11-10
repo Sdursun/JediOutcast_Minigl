@@ -20,22 +20,7 @@
 
 //===============================================================================
 
-static int sys_timeBase;
-
-int Sys_Milliseconds (void)
-{
-	struct timeval tp;
-
-	gettimeofday(&tp, NULL);
-
-	if (!sys_timeBase)
-	{
-		sys_timeBase = tp.tv_sec;
-		return tp.tv_usec/1000;
-	}
-
-	return (tp.tv_sec - sys_timeBase)*1000 + tp.tv_usec/1000;
-}
+/* Sys_Milliseconds: amiga_time.cpp (Emu68's ARM counter or timer.device). */
 
 void Sys_Mkdir( const char *path )
 {

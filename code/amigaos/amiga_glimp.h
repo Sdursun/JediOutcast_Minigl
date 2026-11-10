@@ -17,6 +17,12 @@ extern struct Window *amiga_inputwindow;
 extern int mousevisible;
 
 void GLimp_Frame(void);
+void GLimp_Shutdown(void);
+
+/* amiga_glimp.cpp: 0 when the driver drops the vertex colour while two
+   textures are on (PiStorm3D 29.3 and 30.0); tr_shader.cpp then keeps such
+   stages in two passes. */
+extern int amiga_mtexVertexColor;
 
 /* amiga_main.c: prints a shutdown step with developer 1 (see there). */
 void Amiga_Trace(const char *msg);
@@ -31,4 +37,6 @@ void Amiga_FlushConsole(void);
    in mglSwitchDisplay, printed by GLimp_EndFrame. */
 extern int amiga_speeds;
 extern unsigned int amiga_drawMicros, amiga_drawCalls, amiga_drawIndexes;
+/* amiga_time.cpp: Emu68's ARM counter or timer.device. */
 unsigned int Amiga_Micros(void);
+const char *Amiga_ClockName(void);

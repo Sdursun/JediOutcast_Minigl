@@ -136,6 +136,11 @@ void Sys_Quit()
 	Amiga_StopWatchdog();
 	Amiga_Trace("Sys_Quit");
 	CL_Shutdown();
+	/* A second error during shutdown comes here through Sys_Error with
+	   CL_Shutdown still on the stack, which then returns at once ("recursive
+	   shutdown") and leaves the MiniGL screen open after the program has gone
+	   (seen in the RTCW port). Does nothing if the context is already closed. */
+	GLimp_Shutdown();
 	Amiga_FlushConsole();
 
 	if (quiterror[0])
@@ -436,15 +441,6 @@ int Sys_AmigaFreeFastMB(void)
 	return (int)(AvailMem(MEMF_FAST) >> 20);
 }
 
-/* Microseconds, wrapping; for measuring short intervals (r_amigaspeeds). */
-unsigned int Amiga_Micros(void)
-{
-	struct timeval tv;
-
-	gettimeofday(&tv, NULL);
-	return (unsigned int)tv.tv_sec * 1000000u + (unsigned int)tv.tv_usec;
-}
-
 /* Reports the stack actually in use, to tell whether libnix's swapstack
    gave us __stack bytes. MiniGL warns about a small stack at startup; it
    may be looking at the Shell's setting (pr_StackSize) instead. */
@@ -469,6 +465,7 @@ void Sys_Init()
 	Cvar_Get("amiga_build", amiga_buildstring, CVAR_ROM);
 
 	Cvar_Set("sys_cpustring", (char *)ProcessorName());
+	Com_Printf("Clock: %s\n", Amiga_ClockName());
 
 	IN_Init();
 }

@@ -2464,6 +2464,32 @@ static qboolean CollapseMultitexture( void ) {
 		return qfalse;
 	}
 
+#ifdef __amigaos__
+	// AmigaOS port: PiStorm3D (29.3, 30.0) ignores the vertex colour while two
+	// textures are on, measured at startup by the glimp. Keep stages that need
+	// it (light styles, rgbGen vertex, entity colours) in two passes there.
+	{
+		extern int amiga_mtexVertexColor;
+
+		if ( !amiga_mtexVertexColor ) {
+			if ( !( stages[0].rgbGen == CGEN_IDENTITY
+				|| ( stages[0].rgbGen == CGEN_IDENTITY_LIGHTING && tr.identityLightByte == 255 ) ) ) {
+				return qfalse;
+			}
+			if ( stages[0].alphaGen != AGEN_IDENTITY && stages[0].alphaGen != AGEN_SKIP ) {
+				return qfalse;
+			}
+		}
+	}
+
+	// PiStorm3D 30.0 also ignores the alpha test while two textures are on
+	// (found in the OpenMoHAA port on an A1200: the holes in fences and grates
+	// came out black). Keep alpha tested stages in two passes everywhere.
+	if ( stages[0].stateBits & GLS_ATEST_BITS ) {
+		return qfalse;
+	}
+#endif
+
 	if ( stages[0].rgbGen == CGEN_WAVEFORM )
 	{
 		if ( memcmp( &stages[0].rgbWave,

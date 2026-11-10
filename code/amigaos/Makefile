@@ -3,7 +3,7 @@
 # implementation). Follows the Return to Castle Wolfenstein SP port.
 #
 # Needs bebbo's m68k-amigaos-gcc toolchain; build.sh runs this Makefile in
-# the amigadev/m68k-amigaos-gcc Docker image. Output: objects/jk2sp.
+# the sacredbanana/amiga-compiler Docker image. Output: objects/jk2sp.
 #
 # The game module (jk2gamex86.dll on Windows: game, cgame and ICARUS in one)
 # cannot be a shared object on AmigaOS 3.x, so it is linked into the
@@ -20,10 +20,18 @@ OBJCOPY = m68k-amigaos-objcopy
 STRIP   = m68k-amigaos-strip
 
 SRC     = ..
+# PiStorm3D / minigl.library 30.0 SDK (the SDK/ directory of the release).
+# Its libminigl.a refuses a library whose dispatch table is smaller than the
+# one compiled in, so the program needs minigl.library 29.1 or newer.
 MINIGL ?= ../../PiStorm3D/SDK
-SWAPSTACK ?= /opt/amiga/m68k-amigaos/libnix/lib/swapstack.o
+# The toolchain's install location differs: the Docker image has it in
+# /opt/m68k-amigaos, a native install usually in /opt/amiga.
+SWAPSTACK ?= $(firstword $(wildcard /opt/m68k-amigaos/m68k-amigaos/libnix/lib/swapstack.o                                     /opt/amiga/m68k-amigaos/libnix/lib/swapstack.o))
 
-CPU     = -m68040
+# -m68881 is required. Newer builds of gcc 6.5.0b make soft-float code with
+# -m68040 alone (slow, with calls to __mulsf3), and crash on every float to int
+# conversion when -malign-int is added. Older builds made FPU code either way.
+CPU     = -m68040 -m68881
 
 # See the RTCW port's Makefile for the float math flags: libnix's float
 # functions return in the wrong register (amiga_libfix.c) and gcc must not
@@ -61,7 +69,15 @@ ENGINE_DEFS = -D_JK2EXE
 
 # The module additionally needs -fno-common, so every variable it defines
 # lands in .data or .bss between its marker objects.
-MOD_CFLAGS = $(GAME_CFLAGS) -fno-common -I$(SRC)/icarus -I$(SRC)/game
+#
+# And -fno-weak: C++ inline functions and templates then become local copies
+# in each object instead of weak definitions in their own .text.<name>
+# sections. The amiga BFD of binutils 2.46 (sacredbanana image) divides by
+# zero reading such sections, so nm and objcopy below crash on them; and the
+# module gets private copies anyway (see syms.txt). Inline functions in the
+# module's headers keep no static locals, so nothing is duplicated that must
+# be unique.
+MOD_CFLAGS = $(GAME_CFLAGS) -fno-common -fno-weak -I$(SRC)/icarus -I$(SRC)/game
 
 LIBS = -L$(MINIGL)/lib -lminigl -lm
 
@@ -226,6 +242,7 @@ OS_OBJS = \
 	amigaos/amiga_libfix.o \
 	amigaos/amiga_main.o \
 	amigaos/amiga_snd.o \
+	amigaos/amiga_time.o \
 	amigaos/amiga_watchdog.o
 
 ###########################################################################
@@ -432,7 +449,7 @@ $(OBJDIR)/jk2sp: $(ENGINE) $(OS) $(game_REN) amiga_build.c
 	@if [ -d ../../JK2_Pistorm ]; then cp $@ ../../JK2_Pistorm/jk2sp && echo "*** copied to JK2_Pistorm/jk2sp ***"; fi
 
 # Standalone checks of the toolchain, to run on the Amiga.
-tests: $(OBJDIR)/mathtest $(OBJDIR)/cxxtest
+tests: $(OBJDIR)/mathtest $(OBJDIR)/cxxtest $(OBJDIR)/timetest $(OBJDIR)/gladdtest
 
 $(OBJDIR)/mathtest: tests/mathtest.c $(OBJDIR)/os/amigaos/amiga_libfix.o
 	@mkdir -p $(dir $@)
@@ -441,6 +458,16 @@ $(OBJDIR)/mathtest: tests/mathtest.c $(OBJDIR)/os/amigaos/amiga_libfix.o
 $(OBJDIR)/cxxtest: tests/cxxtest.cpp $(OBJDIR)/os/amigaos/amiga_libfix.o
 	@mkdir -p $(dir $@)
 	$(CXX) $(GAME_CFLAGS) -o $@ $^ -lm
+
+# Which clock amiga_time.cpp picks, and what a read costs.
+$(OBJDIR)/timetest: tests/timetest.cpp amiga_time.cpp
+	@mkdir -p $(dir $@)
+	$(CXX) $(OS_CFLAGS) -o $@ $^ -lm
+
+# What minigl.library does with GL_ADD and the vertex colour on two textures.
+$(OBJDIR)/gladdtest: tests/gladdtest.c
+	@mkdir -p $(dir $@)
+	$(CC) $(OS_CFLAGS) -o $@ $^ $(LIBS)
 
 clean:
 	rm -rf $(OBJDIR)

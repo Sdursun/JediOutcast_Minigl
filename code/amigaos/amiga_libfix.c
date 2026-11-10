@@ -71,6 +71,28 @@ int rand(void)
 }
 
 /*
+ * rint rounds to the nearest integer, ties to even. The libnix of the newer
+ * toolchain (gcc 6.5.0b 20260819, built with -m68881) returned -2 for
+ * rint(-2.6) (found in the RTCW port). Written with floor rather than the
+ * FPU's fint, which the 68040 has to emulate.
+ */
+double rint(double x)
+{
+	double r, diff;
+
+	/* 2^52 and above are whole already; this also passes on inf and NaN */
+	if (!(x > -4503599627370496.0 && x < 4503599627370496.0))
+		return x;
+
+	r = floor(x);
+	diff = x - r;
+	if (diff > 0.5 || (diff == 0.5 && fmod(r, 2.0) != 0.0))
+		r += 1.0;
+
+	return (r == 0.0 && x < 0.0) ? -0.0 : r;
+}
+
+/*
  * libnix's float math functions (sqrtf, atan2f, asinf, rintf, cosf, ...)
  * come from its 68000 multilib even with -m68040: -m68040/-m68060 select
  * no FPU multilib. They are soft-float fdlibm code that returns the
