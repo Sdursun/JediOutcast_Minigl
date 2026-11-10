@@ -449,7 +449,7 @@ $(OBJDIR)/jk2sp: $(ENGINE) $(OS) $(game_REN) amiga_build.c
 	@if [ -d ../../JK2_Pistorm ]; then cp $@ ../../JK2_Pistorm/jk2sp && echo "*** copied to JK2_Pistorm/jk2sp ***"; fi
 
 # Standalone checks of the toolchain, to run on the Amiga.
-tests: $(OBJDIR)/mathtest $(OBJDIR)/cxxtest $(OBJDIR)/timetest $(OBJDIR)/gladdtest
+tests: $(OBJDIR)/mathtest $(OBJDIR)/cxxtest $(OBJDIR)/timetest $(OBJDIR)/gladdtest $(OBJDIR)/stdiotest
 
 $(OBJDIR)/mathtest: tests/mathtest.c $(OBJDIR)/os/amigaos/amiga_libfix.o
 	@mkdir -p $(dir $@)
@@ -463,6 +463,12 @@ $(OBJDIR)/cxxtest: tests/cxxtest.cpp $(OBJDIR)/os/amigaos/amiga_libfix.o
 $(OBJDIR)/timetest: tests/timetest.cpp amiga_time.cpp
 	@mkdir -p $(dir $@)
 	$(CXX) $(OS_CFLAGS) -o $@ $^ -lm
+
+# libnix stdio: default buffer against 64 KB, with seeking back as the
+# savegame reader does. With this toolchain the bigger buffer gains nothing.
+$(OBJDIR)/stdiotest: tests/stdiotest.c amiga_time.cpp
+	@mkdir -p $(dir $@)
+	$(CXX) $(OS_CFLAGS) -x c++ -o $@ tests/stdiotest.c -x none amiga_time.cpp -lm
 
 # What minigl.library does with GL_ADD and the vertex colour on two textures.
 $(OBJDIR)/gladdtest: tests/gladdtest.c
