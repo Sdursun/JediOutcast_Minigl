@@ -572,10 +572,37 @@ int main(int argc, char **argv)
 
 	Com_Init(cmdline);
 
-	while((SetSignal(0, 0)&SIGBREAKF_CTRL_C) == 0)
+	/*
+	 * The game's priority, put back after every frame. In the RTCW port on
+	 * the A1200 it was found raised to 20 (once inside MiniGL's
+	 * mglSwitchDisplay) and after a few minutes of play it stayed there; the
+	 * game never waits, so everything below 20 stopped: the input
+	 * commodities (no keys, no mouse), AHI's driver, the network. The world
+	 * went on, the player stood frozen until a level load. JK2's Vulkan
+	 * build froze the same way (2026-11-24), without MiniGL: so it is done
+	 * here, for both builds, and said in the console when it happens.
+	 */
 	{
-		Com_Frame();
-		GLimp_Frame();
+		struct Task *me = FindTask(NULL);
+		BYTE gamepri = me->tc_Node.ln_Pri;
+		int reported = 0;
+
+		while((SetSignal(0, 0)&SIGBREAKF_CTRL_C) == 0)
+		{
+			Com_Frame();
+			GLimp_Frame();
+
+			if (me->tc_Node.ln_Pri != gamepri)
+			{
+				if (reported < 5)
+				{
+					Com_Printf("amiga: the game's task priority was %d, put back to %d\n",
+						(int)me->tc_Node.ln_Pri, (int)gamepri);
+					reported++;
+				}
+				SetTaskPri(me, gamepri);
+			}
+		}
 	}
 
 	Sys_Quit();

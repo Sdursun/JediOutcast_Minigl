@@ -996,6 +996,16 @@ void R_Register( void )
 	r_customaspect = ri.Cvar_Get( "r_customaspect", "1", CVAR_ARCHIVE | CVAR_LATCH );
 	r_simpleMipMaps = ri.Cvar_Get( "r_simpleMipMaps", "1", CVAR_ARCHIVE | CVAR_LATCH );
 	r_vertexLight = ri.Cvar_Get( "r_vertexLight", "0", CVAR_ARCHIVE | CVAR_LATCH );
+#ifdef __amigaos__
+	// AmigaOS port: vertex lighting is not used. It leaves doors and other
+	// movers black (their vertexes carry no light in JK2's maps) and was
+	// measured no faster on the A1200. A config from an older build may
+	// still have it on, and amiga.cfg, which turned it off, may be gone.
+	if ( r_vertexLight->integer ) {
+		ri.Printf( PRINT_ALL, "r_vertexLight is not supported here: lightmaps are used\n" );
+		ri.Cvar_Set( "r_vertexLight", "0" );
+	}
+#endif
 	r_subdivisions = ri.Cvar_Get ("r_subdivisions", "4", CVAR_ARCHIVE | CVAR_LATCH);
 //	r_smp = ri.Cvar_Get( "r_smp", "0", CVAR_ARCHIVE | CVAR_LATCH);
 	r_smp = ri.Cvar_Get( "r_smp", "0", CVAR_ROM);

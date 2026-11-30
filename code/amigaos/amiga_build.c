@@ -18,8 +18,8 @@
 #define STR(x) STR2(x)
 
 /* Release name; test builds keep their 0.1.N build number next to it. */
-#define AMIGA_RELEASE "1.0 beta 1"
+#define AMIGA_RELEASE "1.0 beta 2"
 
 const char amiga_buildstring[] = AMIGA_RELEASE ", build 0.1." STR(AMIGA_BUILD) " (" __DATE__ " " __TIME__ ")";
 
-const char verstring[] = "$VER: jk2sp 1.0 (08.10.2026) " AMIGA_RELEASE ", build 0.1." STR(AMIGA_BUILD) ", Jedi Outcast SP for AmigaOS 3.x/MiniGL";
+const char verstring[] = "$VER: jk2sp 1.0 (30.11.2026) " AMIGA_RELEASE ", build 0.1." STR(AMIGA_BUILD) ", Jedi Outcast SP for AmigaOS 3.x/MiniGL";

@@ -363,6 +363,12 @@ void SCR_DrawScreenField( stereoFrame_t stereoFrame ) {
 
 	// wide aspect ratio screens need to have the sides cleared
 	// unless they are displaying game renderings
+	// AmigaOS port: not done. The fill is queued and runs at the end of the
+	// frame, after the pictures that the loading and connect screens and the
+	// cinematics draw at once (RE_StretchRaw), and shader 0 is not black: in
+	// the 16:9 modes the loading screen was all white. These screens cover
+	// the whole screen, there are no sides to clear.
+#ifndef __amigaos__
 	if ( cls.state != CA_ACTIVE ) {
 		if ( cls.glconfig.vidWidth * 480 > cls.glconfig.vidHeight * 640 ) {
 			re.SetColor( g_color_table[0] );
@@ -370,6 +376,7 @@ void SCR_DrawScreenField( stereoFrame_t stereoFrame ) {
 			re.SetColor( NULL );
 		}
 	}
+#endif
 
 	// if the menu is going to cover the entire screen, we
 	// don't need to render anything under it

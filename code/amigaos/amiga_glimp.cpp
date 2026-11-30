@@ -37,6 +37,8 @@ unsigned int amiga_drawMicros, amiga_drawCalls, amiga_drawIndexes;
 
 unsigned int amiga_soundMicros;
 
+static BYTE gamepri;    /* the task's priority when the context was made */
+
 static cvar_t *r_amigaspeeds;
 static cvar_t *r_mglbuffers;
 
@@ -381,6 +383,7 @@ void GLimp_Init(void)
 	   run while the context is open; see Sys_Print and GLimp_Frame. */
 	mglLockMode(MGL_LOCK_AUTOMATIC);
 	amiga_holdconsole = 1;
+	gamepri = FindTask(NULL)->tc_Node.ln_Pri;
 
 	amiga_inputwindow = (struct Window *)mglGetInputWindowHandle();
 	if (amiga_inputwindow)
@@ -458,19 +461,42 @@ void GLimp_LogComment(char *comment)
 {
 }
 
+/*
+ * The frame to the screen, then the display lock released and the task's
+ * priority put back.
+ *
+ * Found in the RTCW port on the A1200 (PiStorm3D minigl.library 30.0,
+ * 2026-11-23): the game's priority was sometimes raised to 20, at least
+ * once inside mglSwitchDisplay, and after a few minutes of play it stayed
+ * there. The game never waits, so everything below 20 stopped: the input
+ * commodities (no keys or mouse in the game), AHI's HDMI driver, the
+ * network. The world went on and the player stood frozen until a level
+ * load. With the priority put back after each frame it did not happen
+ * again. This port draws the same way; not seen here, not waited for.
+ */
+static void SwitchDisplay(void)
+{
+	struct Task *me = FindTask(NULL);
+
+	mglSwitchDisplay();
+	mglUnlockDisplay();
+	if (me->tc_Node.ln_Pri != gamepri)
+		SetTaskPri(me, gamepri);
+}
+
 void GLimp_EndFrame(void)
 {
 	unsigned int start;
 
 	if (!amiga_speeds)
 	{
-		mglSwitchDisplay();
+		SwitchDisplay();
 		amiga_speeds = r_amigaspeeds->integer;
 		return;
 	}
 
 	start = Amiga_Micros();
-	mglSwitchDisplay();
+	SwitchDisplay();
 	start = Amiga_Micros() - start;
 
 	/* draw: glDrawElements (tr_shade.cpp counts it while amiga_speeds is
