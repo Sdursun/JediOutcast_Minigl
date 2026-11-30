@@ -82,6 +82,22 @@ MOD_CFLAGS = $(GAME_CFLAGS) -fno-common -fno-weak -I$(SRC)/icarus -I$(SRC)/game
 LIBS = -L$(MINIGL)/lib -lminigl -lm
 
 OBJDIR = objects
+EXE = jk2sp
+
+# "./build.sh VULKAN=1": the Vulkan experiment, jk2sp_vk. The renderer draws
+# through vulkan.library (VulkanV3D on the Pi's GPU, QuarkTex NG in WinUAE)
+# with the desktop GL 1.x it calls emulated in vk/amiga_vkgl.c. Everything
+# that sees the renderer's GL header is compiled again, into objects_vk.
+# VULKANSDK is QuarkTex NG's vulkan-sdk (include/, lib/libvulkan.a); build.sh
+# mounts it there.
+VULKAN ?=
+VULKANSDK ?= /vulkan-sdk
+ifneq ($(VULKAN),)
+OBJDIR = objects_vk
+EXE = jk2sp_vk
+BASEFLAGS += -DAMIGA_VULKAN -I$(VULKANSDK)/include
+LIBS = -L$(VULKANSDK)/lib -lvulkan -lm
+endif
 
 ###########################################################################
 # Engine (starwars.dsp without the Windows, force feedback, SmartHeap and
@@ -236,7 +252,7 @@ ENGINE_OBJS = \
 	amigaos/amiga_shared.o
 
 OS_OBJS = \
-	amigaos/amiga_glimp.o \
+	$(GLIMP_OBJS) \
 	amigaos/amiga_in.o \
 	amigaos/amiga_layout.o \
 	amigaos/amiga_libfix.o \
@@ -377,7 +393,13 @@ game_OBJS = \
 
 ###########################################################################
 
-all: $(OBJDIR)/jk2sp
+ifneq ($(VULKAN),)
+GLIMP_OBJS = amigaos/vk/amiga_vkglimp.o amigaos/vk/amiga_vkgl.o
+else
+GLIMP_OBJS = amigaos/amiga_glimp.o
+endif
+
+all: $(OBJDIR)/$(EXE)
 
 ENGINE = $(addprefix $(OBJDIR)/engine/,$(ENGINE_OBJS))
 OS     = $(addprefix $(OBJDIR)/os/,$(OS_OBJS))
@@ -436,17 +458,18 @@ $(OBJDIR)/game/ren/%.o: $(OBJDIR)/game/raw/%.o $(OBJDIR)/game/syms.txt
 # amiga_build.c's version strings: the log's first line and Version show it.
 BUILDFILE = build_number.txt
 
-$(OBJDIR)/jk2sp: $(ENGINE) $(OS) $(game_REN) amiga_build.c
-	@n=$$(( $$(cat $(BUILDFILE) 2>/dev/null || echo 0) + 1 )); \
+$(OBJDIR)/$(EXE): $(ENGINE) $(OS) $(game_REN) amiga_build.c
+	@# tr: a Windows checkout gives the file a CR, which breaks the arithmetic
+	@n=$$(( $$(tr -d '\r' < $(BUILDFILE) 2>/dev/null || echo 0) + 1 )); \
 	echo $$n > $(BUILDFILE); \
-	echo "*** jk2sp build 0.1.$$n ***"; \
+	echo "*** $(EXE) build 0.1.$$n ***"; \
 	$(CC) $(OS_CFLAGS) -DAMIGA_BUILD=$$n -c amiga_build.c -o $(OBJDIR)/amiga_build.o
 	$(CXX) $(CPU) -noixemul -o $@.db $(ENGINE) $(OS) $(OBJDIR)/amiga_build.o $(game_REN) $(SWAPSTACK) $(LIBS)
 	$(STRIP) --strip-unneeded --remove-section=.comment $@.db -o $@
 	@# keep each build's symbols: watchdog reports from testers are offsets into it
-	@mkdir -p symbols && cp $@.db symbols/jk2sp-0.1.$$(cat $(BUILDFILE)).db
+	@mkdir -p symbols && cp $@.db symbols/$(EXE)-0.1.$$(cat $(BUILDFILE)).db
 	@# and the test package gets every successful build, so it is never stale
-	@if [ -d ../../JK2_Pistorm ]; then cp $@ ../../JK2_Pistorm/jk2sp && echo "*** copied to JK2_Pistorm/jk2sp ***"; fi
+	@if [ -d ../../JK2_Pistorm ]; then cp $@ ../../JK2_Pistorm/$(EXE) && echo "*** copied to JK2_Pistorm/$(EXE) ***"; fi
 
 # Standalone checks of the toolchain, to run on the Amiga.
 tests: $(OBJDIR)/mathtest $(OBJDIR)/cxxtest $(OBJDIR)/timetest $(OBJDIR)/gladdtest $(OBJDIR)/stdiotest

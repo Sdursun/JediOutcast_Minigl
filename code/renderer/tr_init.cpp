@@ -7,6 +7,15 @@
 
 
 #include "tr_local.h"
+
+// AmigaOS port, Vulkan build: glReadPixels gives the picture as it is shown,
+// already through the gamma ramp (the last pass does that, not a hardware
+// table), so screenshots must not be brightened a second time.
+#if defined( __amigaos__ ) && defined( AMIGA_VULKAN )
+#define SHOTS_NEED_GAMMA 0
+#else
+#define SHOTS_NEED_GAMMA 1
+#endif
 #include "tr_stl.h"
 #include "tr_jpeg_interface.h"
 #include "tr_font.h"
@@ -404,7 +413,7 @@ void R_TakeScreenshot( int x, int y, int width, int height, char *fileName ) {
 		qglReadPixels( x, y, width, height, GL_RGBA, GL_UNSIGNED_BYTE, buffer ); 
 
 		// gamma correct
-		if ( tr.overbrightBits>0 && glConfig.deviceSupportsGamma ) {
+		if ( tr.overbrightBits>0 && glConfig.deviceSupportsGamma && SHOTS_NEED_GAMMA ) {
 			R_GammaCorrect( buffer, glConfig.vidWidth * glConfig.vidHeight * 4 );
 		}
 
@@ -434,7 +443,7 @@ void R_TakeScreenshot( int x, int y, int width, int height, char *fileName ) {
 		}
 
 		// gamma correct
-		if ( tr.overbrightBits>0 && glConfig.deviceSupportsGamma ) {
+		if ( tr.overbrightBits>0 && glConfig.deviceSupportsGamma && SHOTS_NEED_GAMMA ) {
 			R_GammaCorrect( buffer + 18, glConfig.vidWidth * glConfig.vidHeight * 3 );
 		}
 		ri.FS_WriteFile( fileName, buffer, c );
@@ -524,7 +533,7 @@ void R_LevelShot( void ) {
 	}
 
 	// gamma correct
-	if ( glConfig.deviceSupportsGamma ) {
+	if ( glConfig.deviceSupportsGamma && SHOTS_NEED_GAMMA ) {
 		R_GammaCorrect( buffer + 18, LEVELSHOTSIZE * LEVELSHOTSIZE * 3 );
 	}
 

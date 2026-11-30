@@ -30,6 +30,11 @@
 #include <GL/glx.h>
 #include <GL/fxmesa.h>
 
+#elif defined( __amigaos__ ) && defined( AMIGA_VULKAN )
+
+// AmigaOS port, Vulkan build: desktop GL 1.x emulated on vulkan.library.
+#include "../amigaos/vk/vk_gl.h"
+
 #elif defined( __amigaos__ )
 
 // minigl.library's headers mention Intuition's struct Window (only as a
@@ -150,7 +155,7 @@ extern void ( APIENTRY * qglPNTrianglesiATI )( GLenum pname, GLint param );
 
 #include "qgl_linked.h"
 
-#if defined( __amigaos__ )
+#if defined( __amigaos__ ) && !defined( AMIGA_VULKAN )
 #include "../amigaos/amiga_qgl.h"
 #endif
 

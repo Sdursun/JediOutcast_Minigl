@@ -6,8 +6,9 @@ PiStorm (Emu68) with PiStorm3D hardware 3D through `minigl.library`.
 This is Raven Software's GPL source release of Jedi Outcast with an AmigaOS
 port added. The Amiga specific code is in [code/amigaos](code/amigaos).
 
-**Status: 1.0 beta 1.** The first level with its cutscenes is playable at about
-25-30 fps (640x480, Pi 4). See the release notes for known issues.
+**Status: 1.0 beta 2.** The first level with its cutscenes is playable at about
+25-30 fps (640x480, Pi 4); 1280x720 and 1920x1080 can be chosen in the menu.
+See the release notes for known issues.
 
 ## Download and installation
 
@@ -34,6 +35,13 @@ that `PiStorm3D/SDK` sits next to `code/`:
 The executable is `code/amigaos/objects/jk2sp`. `./build.sh tests` builds
 the toolchain and driver checks in `code/amigaos/tests` (math library, C++
 runtime, clock, GL_ADD).
+
+`./build.sh VULKAN=1` builds an experimental second executable, `jk2sp_vk`,
+which draws through `vulkan.library` instead of MiniGL (the renderer's
+OpenGL 1.x is emulated in [code/amigaos/vk](code/amigaos/vk)). It needs
+QuarkTex NG's Vulkan SDK; it runs in WinUAE with QuarkTex NG, and there it
+adds 4x antialiasing, anisotropic filtering, bloom and stencil shadows. It is
+not part of the release: on the A1200 (VulkanV3D) it is not ready yet.
 
 ## Changes to the original source
 
